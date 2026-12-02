@@ -1,0 +1,88 @@
+# Zero-Trust NetworkPolicies (Calico / Cilium compatible):
+# 1) Default deny all inbound traffic to the namespace.
+# 2) Allow internal pod-to-pod communication inside opentelemetry.
+# 3) Allow Grafana (in namespace "monitoring") to query Prometheus (:9090), Loki (:3100), and Tempo (:3200).
+# 4) Allow any application pod in the cluster to push OTLP telemetry to the Collector (:4317/:4318).
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: opentelemetry
+  labels:
+    app.kubernetes.io/part-of: observability-platform
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-internal-opentelemetry
+  namespace: opentelemetry
+  labels:
+    app.kubernetes.io/part-of: observability-platform
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-grafana-backends
+  namespace: opentelemetry
+  labels:
+    app.kubernetes.io/part-of: observability-platform
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          - prometheus
+          - loki
+          - tempo
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app: grafana
+      ports:
+        - protocol: TCP
+          port: 9090
+        - protocol: TCP
+          port: 3100
+        - protocol: TCP
+          port: 3200
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-otlp-ingest
+  namespace: opentelemetry
+  labels:
+    app.kubernetes.io/part-of: observability-platform
+spec:
+  podSelector:
+    matchLabels:
+      app: otel-collector
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: 4317
+        - protocol: TCP
+          port: 4318
