@@ -87,13 +87,28 @@ data:
         root_path: /hostfs
         collection_interval: 30s
         scrapers:
-          cpu: {}
-          memory: {}
-          disk: {}
-          filesystem:
-            exclude_mount_points:
-              mount_points: ["^/dev", "^/proc", "^/sys", "^/run", "^/snap", "^/var/lib/containerd"]
+          cpu:
+            metrics:
+              system.cpu.utilization:
+                enabled: true
+          memory:
+            metrics:
+              system.memory.utilization:
+                enabled: true
+          disk:
+            exclude:
+              devices: ["^loop"]
               match_type: regexp
+          filesystem:
+            exclude_fs_types:
+              fs_types: ["autofs", "binfmt_misc", "bpf", "cgroup2", "configfs", "debugfs", "devpts", "devtmpfs", "fusectl", "hugetlbfs", "iso9660", "mqueue", "nsfs", "overlay", "proc", "procfs", "pstore", "rpc_pipefs", "securityfs", "selinuxfs", "squashfs", "sysfs", "tmpfs", "tracefs"]
+              match_type: strict
+            exclude_mount_points:
+              mount_points: ["^/dev", "^/proc", "^/sys", "^/run", "^/snap", "^/var/lib/containerd", "^/var/snap/microk8s/common/run"]
+              match_type: regexp
+            metrics:
+              system.filesystem.utilization:
+                enabled: true
           load: {}
           network: {}
 
@@ -108,6 +123,8 @@ data:
           - pod
           - container
           - volume
+        extra_metadata_labels:
+          - k8s.volume.type
 
       # 4) Optional Prometheus scrape targets (e.g., Grafana internal metrics)
       prometheus:
@@ -164,6 +181,12 @@ data:
           - key: k8s.cluster.name
             value: k8s-edge-01
             action: upsert
+          - key: k8s.node.name
+            value: "${env:K8S_NODE_NAME}"
+            action: insert
+          - key: host.name
+            value: "${env:K8S_NODE_NAME}"
+            action: insert
 
       batch:
         send_batch_size: 1024
